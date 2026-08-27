@@ -568,9 +568,34 @@
         @media(max-width:1100px){ .daily-summary-box{grid-template-columns:repeat(3,1fr);} }
         @media(max-width:700px){ .daily-summary-box{grid-template-columns:1fr 1fr;} }
         @media(max-width:900px){ .quick-search-btn{margin-left:0;} }
+
+        /* LOGIN & TEACHER PORTAL */
+        .login-gate{position:fixed;inset:0;background:linear-gradient(135deg,#fff7ed,#f8fafc);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px}.login-card{width:min(430px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 20px 60px rgba(15,23,42,.18);padding:28px}.login-card h2{color:var(--primary);margin-bottom:6px}.login-sub{color:#64748b;font-size:13px;margin-bottom:20px}.role-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:15px}.role-switch button{padding:10px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;font-weight:800;cursor:pointer}.role-switch button.active{background:var(--primary);color:#fff;border-color:var(--primary)}.login-error{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:9px;border-radius:8px;margin-top:10px;font-size:13px;display:none}.password-change{display:none}.user-pill{font-size:12px;color:#475569;background:#f1f5f9;border-radius:20px;padding:5px 10px}.logout-btn{margin-left:6px}.teacher-portal-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin-bottom:18px}.teacher-weekly-table th,.teacher-weekly-table td{padding:9px 7px;border:1px solid #cbd5e1;text-align:center;font-size:12px;vertical-align:middle}.teacher-weekly-table th{background:#99c286;font-weight:800}.teacher-weekly-table td:first-child{font-weight:800;background:#f8fafc;white-space:nowrap}.leave-one-click{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.leave-status{margin-top:12px}.admin-reset-row{display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:8px;align-items:end}@media(max-width:800px){.admin-reset-row{grid-template-columns:1fr}.teacher-weekly-table{min-width:900px}}
     </style>
 </head>
 <body>
+    <div id="loginGate" class="login-gate no-print">
+      <div class="login-card">
+        <div style="font-size:34px;margin-bottom:6px">🏫</div>
+        <h2>APS BD BARI LOGIN</h2>
+        <div class="login-sub">Teacher Leave & Timetable Portal</div>
+        <div class="role-switch"><button id="teacherRoleBtn" class="active" onclick="selectLoginRole('teacher')">👨‍🏫 TEACHER</button><button id="adminRoleBtn" onclick="selectLoginRole('admin')">🔐 ADMIN</button></div>
+        <div id="loginForm">
+          <div class="form-group" id="teacherUsernameGroup"><label>Teacher Username</label><input id="loginUsername" class="form-control" placeholder="e.g. amandeepsingh" autocomplete="username"></div>
+          <div class="form-group"><label>Password</label><input id="loginPassword" class="form-control" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter') loginUser()"></div>
+          <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="loginUser()">➡️ LOGIN</button>
+          <div id="loginError" class="login-error"></div>
+        </div>
+        <div id="passwordChangeBox" class="password-change">
+          <div class="teacher-edit-note">🔒 First login: please create your own password. The default password must be changed before continuing.</div>
+          <div class="form-group"><label>New Password</label><input id="newPassword" class="form-control" type="password"></div>
+          <div class="form-group"><label>Confirm New Password</label><input id="confirmPassword" class="form-control" type="password"></div>
+          <button class="btn btn-success" style="width:100%" onclick="completeFirstLoginPasswordChange()">🔑 SAVE NEW PASSWORD & CONTINUE</button>
+          <div id="changeError" class="login-error"></div>
+        </div>
+      </div>
+    </div>
+
 
     <!-- School Top Banner -->
     <header class="school-banner">
@@ -588,8 +613,10 @@
             <li data-target="editTab"><button onclick="switchTab('editTab')"><span>✏️</span> Teacher / Class Edit</button></li>
             <li data-target="liveTab"><button onclick="switchTab('liveTab')"><span>🔴</span> Live Update</button></li>
             <li data-target="sessionTab"><button onclick="switchTab('sessionTab')"><span>⚙️</span> Next Session Setup</button></li>
+            <li data-target="attendanceTab" id="attendanceNavItem"><button onclick="switchTab('attendanceTab')"><span>🧑‍💼</span> Attendance</button></li>
+            <li data-target="teacherPortalTab" id="teacherPortalNavItem"><button onclick="switchTab('teacherPortalTab')"><span>👨‍🏫</span> My Timetable</button></li>
         </ul>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;"><span id="loggedInUserPill" class="user-pill" style="display:none"></span><button id="logoutButton" class="btn btn-outline logout-btn" style="display:none" onclick="logoutUser()">🚪 Logout</button>
             <button class="btn btn-outline quick-search-btn" onclick="openQuickSearch()">🔎 Quick Search</button>
             <div class="date-time-widget" id="liveClock">Loading Date & Time...</div>
         </div>
@@ -915,6 +942,36 @@
             </div>
         </section>
 
+        <!-- TAB 8: ATTENDANCE / LEAVE MANAGEMENT -->
+        <section id="attendanceTab" class="tab-content">
+          <div class="card">
+            <div class="card-header"><h2><span>🧑‍💼</span> Attendance & Leave Management</h2><span class="badge badge-warning" id="attendanceRoleBadge">ADMIN</span></div>
+            <div id="teacherLeavePanel">
+              <div class="teacher-portal-card"><h3 style="margin-bottom:12px">🏖️ Apply Leave</h3>
+                <div class="leave-one-click">
+                  <div class="form-group" style="flex:1;min-width:170px"><label>Leave Date</label><input id="teacherLeaveDate" type="date" class="form-control"></div>
+                  <div class="form-group" style="flex:2;min-width:220px"><label>Reason (optional)</label><input id="teacherLeaveReason" class="form-control" placeholder="Reason"></div>
+                  <button class="btn btn-primary" onclick="applyTeacherLeave()">🏖️ APPLY LEAVE</button>
+                </div>
+                <div id="teacherLeaveStatus" class="leave-status"></div>
+              </div>
+              <div class="teacher-portal-card"><h3 style="margin-bottom:10px">📋 My Leave Applications</h3><div class="table-responsive"><table><thead><tr><th>Date</th><th>Type</th><th>Reason</th><th>Status</th></tr></thead><tbody id="myLeaveBody"></tbody></table></div></div>
+            </div>
+            <div id="adminAttendancePanel">
+              <div class="teacher-portal-card"><h3 style="margin-bottom:12px">👨‍🏫 Teacher Leave Applications</h3><div class="table-responsive"><table><thead><tr><th>Teacher</th><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminLeaveBody"></tbody></table></div></div>
+              <div class="teacher-portal-card"><h3 style="margin-bottom:12px">🔑 Reset Teacher Password</h3><div class="admin-reset-row"><div class="form-group"><label>Teacher</label><select id="resetTeacherSelect" class="form-control"></select></div><div class="form-group"><label>New Password</label><input id="resetTeacherPassword" class="form-control" type="password" placeholder="Enter new password"></div><div class="form-group"><label>Require Change on Next Login</label><select id="resetForceChange" class="form-control"><option value="yes">YES</option><option value="no">NO</option></select></div><button class="btn btn-danger" onclick="adminResetTeacherPassword()">🔄 RESET PASSWORD</button></div><div class="teacher-edit-note" style="margin-top:10px">Resetting a password will not change the teacher's timetable.</div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 9: TEACHER WEEKLY TIMETABLE -->
+        <section id="teacherPortalTab" class="tab-content">
+          <div class="card">
+            <div class="card-header"><h2><span>👨‍🏫</span> My Annual Weekly Timetable</h2><span class="badge badge-success" id="teacherPortalName">TEACHER</span></div>
+            <div class="teacher-portal-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Monday to Saturday</b><span style="color:#64748b;font-size:13px">Your timetable for the active academic session</span></div><div class="table-responsive" style="margin-top:14px"><table class="teacher-weekly-table"><thead><tr><th>Period / Time</th><th>MONDAY</th><th>TUESDAY</th><th>WEDNESDAY</th><th>THURSDAY</th><th>FRIDAY</th><th>SATURDAY</th></tr></thead><tbody id="teacherWeeklyBody"></tbody></table></div></div>
+          </div>
+        </section>
+
         <!-- TAB 7: LIVE PERIOD-WISE CLASS ASSIGNMENT -->
         <section id="liveTab" class="tab-content">
             <div class="card">
@@ -1166,6 +1223,7 @@
             if(!localStorage.getItem(getSessionSnapshotKey(activeSession))) saveSessionSnapshot(activeSession);
             setInterval(renderLivePeriodUpdate, 2000);
             setInterval(updateDailySummary, 1000);
+            initAuth();
         });
 
         function initDateAndClock() {
@@ -1309,7 +1367,8 @@
                     const label = document.createElement('label');
                     label.className = 'absentee-checkbox-item';
                     label.dataset.teacherName = t.name.toLowerCase();
-                    label.innerHTML = `<input type="checkbox" class="chk_${cat}" value="${escapeAttr(t.name)}" onchange="onCategoryChange('${cat}')"> ${escapeHtml(t.name)}`;
+                    const key = cat.replace(/\s+/g, '_');
+                    label.innerHTML = `<input type="checkbox" class="chk_${key}" data-category="${escapeAttr(cat)}" value="${escapeAttr(t.name)}" onchange="onCategoryChange('${cat}')"> ${escapeHtml(t.name)}`;
                     box.appendChild(label);
                 });
             });
@@ -1345,15 +1404,22 @@
             }
         }
 
+        function categoryKey(cat) {
+            return String(cat || '').replace(/\s+/g, '_');
+        }
+
         function onCategoryChange(cat) {
-            const checkedBoxes = document.querySelectorAll(`.chk_${cat}:checked`);
-            document.getElementById(`count_${cat}`).innerText = checkedBoxes.length;
+            const key = categoryKey(cat);
+            const checkedBoxes = document.querySelectorAll(`.chk_${key}:checked`);
+            const counter = document.getElementById(`count_${cat}`);
+            if (counter) counter.innerText = checkedBoxes.length;
         }
 
         function getAllAbsenteesWithRemarks() {
             const list = [];
             categories.forEach(cat => {
-                const checks = document.querySelectorAll(`.chk_${cat}:checked`);
+                const key = categoryKey(cat);
+                const checks = document.querySelectorAll(`.chk_${key}:checked`);
                 checks.forEach(chk => {
                     list.push({
                         name: chk.value,
@@ -2231,6 +2297,40 @@
 
         // Make the application resilient if one optional UI element is absent.
         window.addEventListener('error', e => console.error('APS application error:', e.error || e.message));
+
+        // ===== AUTHENTICATION / TEACHER PORTAL =====
+        let loginRole = 'teacher';
+        let currentUser = null;
+        let pendingFirstLoginUser = null;
+        const DEFAULT_TEACHER_PASSWORD = '123456789';
+        const ADMIN_USERNAME = 'administrator';
+        const ADMIN_PASSWORD = 'Apsbdb@60057959100';
+        const DAYS_AUTH = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+        const PERIOD_TIMES_AUTH = {1:'8:30 AM-9:30 AM',2:'9:30 AM-10:05 AM',3:'10:05 AM-10:40 AM',4:'11:00 AM-11:40 AM',5:'11:40 AM-12:20 PM',6:'12:20 PM-01:00 PM',7:'01:00 PM-01:35 PM',8:'01:35 PM-02:10 PM'};
+        function normalizeUsername(name){return String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+        function getAuthUsers(){try{return JSON.parse(localStorage.getItem('aps_teacher_auth_users')||'{}')}catch(e){return {}}}
+        function saveAuthUsers(u){localStorage.setItem('aps_teacher_auth_users',JSON.stringify(u));}
+        function ensureTeacherAuthUsers(){const u=getAuthUsers(); fullTeachers.forEach(t=>{const un=normalizeUsername(t.name);if(!u[un])u[un]={username:un,teacherId:t.id,name:t.name,password:DEFAULT_TEACHER_PASSWORD,forceChange:true};else{u[un].name=t.name;u[un].teacherId=t.id;}});saveAuthUsers(u);}
+        function selectLoginRole(role){loginRole=role;document.getElementById('teacherRoleBtn').classList.toggle('active',role==='teacher');document.getElementById('adminRoleBtn').classList.toggle('active',role==='admin');document.getElementById('teacherUsernameGroup').style.display=role==='teacher'?'block':'none';document.getElementById('loginUsername').value=role==='admin'?ADMIN_USERNAME:'';document.getElementById('loginPassword').value='';document.getElementById('loginError').style.display='none';}
+        function showLoginError(msg){const e=document.getElementById('loginError');e.textContent=msg;e.style.display='block';}
+        function loginUser(){ensureTeacherAuthUsers();const username=(document.getElementById('loginUsername').value||'').trim().toLowerCase();const password=document.getElementById('loginPassword').value||'';if(loginRole==='admin'){if(username!==ADMIN_USERNAME||password!==ADMIN_PASSWORD){showLoginError('Invalid administrator username or password.');return;}completeLogin({role:'admin',username:ADMIN_USERNAME,name:'Administrator'});return;}const u=getAuthUsers()[normalizeUsername(username)];if(!u||password!==u.password){showLoginError('Invalid teacher username or password.');return;}if(u.forceChange){pendingFirstLoginUser=u;document.getElementById('loginForm').style.display='none';document.getElementById('passwordChangeBox').style.display='block';return;}completeLogin({role:'teacher',username:u.username,name:u.name,teacherId:u.teacherId});}
+        function completeFirstLoginPasswordChange(){const p=document.getElementById('newPassword').value;const c=document.getElementById('confirmPassword').value;const e=document.getElementById('changeError');e.style.display='none';if(p.length<6){e.textContent='Password must contain at least 6 characters.';e.style.display='block';return;}if(p!==c){e.textContent='Passwords do not match.';e.style.display='block';return;}const users=getAuthUsers();const u=users[pendingFirstLoginUser.username];u.password=p;u.forceChange=false;saveAuthUsers(users);completeLogin({role:'teacher',username:u.username,name:u.name,teacherId:u.teacherId});pendingFirstLoginUser=null;}
+        function completeLogin(user){currentUser=user;sessionStorage.setItem('aps_logged_user',JSON.stringify(user));document.getElementById('loginGate').style.display='none';document.getElementById('loggedInUserPill').textContent=(user.role==='admin'?'🔐 ADMIN: ':'👨‍🏫 ')+user.name;document.getElementById('loggedInUserPill').style.display='inline-block';document.getElementById('logoutButton').style.display='inline-block';applyRoleVisibility();if(user.role==='teacher'){document.getElementById('teacherPortalName').textContent=user.name;document.getElementById('attendanceRoleBadge').textContent='TEACHER';renderTeacherWeeklyTimetable();renderMyLeaveApplications();switchTab('teacherPortalTab');}else{document.getElementById('attendanceRoleBadge').textContent='ADMIN';populateResetTeacherSelect();renderAdminLeaveApplications();switchTab('subTab');}}
+        function applyRoleVisibility(){const admin=currentUser?.role==='admin';const teacher=currentUser?.role==='teacher';['freeTab','ttTab','logsTab','editTab','liveTab','sessionTab'].forEach(id=>{const nav=document.querySelector(`#navTabs li[data-target="${id}"]`);if(nav)nav.style.display=admin?'':'none';const el=document.getElementById(id);if(el&&!admin)el.classList.remove('active');});document.getElementById('attendanceNavItem').style.display='';document.getElementById('teacherPortalNavItem').style.display=teacher?'':'none';document.getElementById('adminAttendancePanel').style.display=admin?'block':'none';document.getElementById('teacherLeavePanel').style.display=teacher?'block':'none';}
+        function logoutUser(){currentUser=null;sessionStorage.removeItem('aps_logged_user');document.getElementById('loggedInUserPill').style.display='none';document.getElementById('logoutButton').style.display='none';document.getElementById('passwordChangeBox').style.display='none';document.getElementById('loginForm').style.display='block';document.getElementById('loginPassword').value='';document.getElementById('loginGate').style.display='flex';selectLoginRole('teacher');}
+        function initAuth(){ensureTeacherAuthUsers();let saved=null;try{saved=JSON.parse(sessionStorage.getItem('aps_logged_user')||'null')}catch(e){}if(saved){completeLogin(saved)}else{selectLoginRole('teacher');}}
+        function getLeaveApps(){try{return JSON.parse(localStorage.getItem('aps_teacher_leave_apps')||'[]')}catch(e){return []}}
+        function saveLeaveApps(a){localStorage.setItem('aps_teacher_leave_apps',JSON.stringify(a));}
+        function applyTeacherLeave(){if(!currentUser||currentUser.role!=='teacher')return;const date=document.getElementById('teacherLeaveDate').value;if(!date){alert('Please select a leave date.');return;}const apps=getLeaveApps();if(apps.some(a=>a.teacherUsername===currentUser.username&&a.date===date&&a.status==='PENDING')){alert('You already have a pending leave application for this date.');return;}apps.push({id:Date.now(),teacherUsername:currentUser.username,teacherName:currentUser.name,date,type:'LEAVE',reason:document.getElementById('teacherLeaveReason').value.trim(),status:'PENDING',appliedAt:new Date().toISOString()});saveLeaveApps(apps);document.getElementById('teacherLeaveReason').value='';renderMyLeaveApplications();const s=document.getElementById('teacherLeaveStatus');s.className='submit-status show';s.textContent='✅ Leave application submitted to the administrator.';setTimeout(()=>s.classList.remove('show'),4000);}
+        function renderMyLeaveApplications(){if(!currentUser)return;const body=document.getElementById('myLeaveBody');if(!body)return;const rows=getLeaveApps().filter(a=>a.teacherUsername===currentUser.username).sort((a,b)=>b.date.localeCompare(a.date));body.innerHTML=rows.length?rows.map(a=>`<tr><td>${escapeHtml(a.date)}</td><td>${escapeHtml(a.type)}</td><td>${escapeHtml(a.reason||'—')}</td><td><span class="badge ${a.status==='APPROVED'?'badge-success':a.status==='REJECTED'?'badge-danger':'badge-warning'}">${escapeHtml(a.status)}</span></td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;padding:18px;color:#64748b">No leave applications yet.</td></tr>';}
+        function renderAdminLeaveApplications(){const body=document.getElementById('adminLeaveBody');if(!body)return;const rows=getLeaveApps().sort((a,b)=>b.id-a.id);body.innerHTML=rows.length?rows.map(a=>`<tr><td>${escapeHtml(a.teacherName)}</td><td>${escapeHtml(a.date)}</td><td>${escapeHtml(a.type)}</td><td>${escapeHtml(a.reason||'—')}</td><td><span class="badge ${a.status==='APPROVED'?'badge-success':a.status==='REJECTED'?'badge-danger':'badge-warning'}">${escapeHtml(a.status)}</span></td><td>${a.status==='PENDING'?`<button class="btn btn-success" style="padding:5px 8px" onclick="setLeaveStatus(${a.id},'APPROVED')">✓ Approve</button> <button class="btn btn-danger" style="padding:5px 8px" onclick="setLeaveStatus(${a.id},'REJECTED')">✕ Reject</button>`:'—'}</td></tr>`).join(''):'<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b">No leave applications.</td></tr>';}
+        function setLeaveStatus(id,status){if(currentUser?.role!=='admin')return;const a=getLeaveApps();const x=a.find(r=>r.id===id);if(x)x.status=status;saveLeaveApps(a);renderAdminLeaveApplications();}
+        function populateResetTeacherSelect(){const s=document.getElementById('resetTeacherSelect');if(!s)return;s.innerHTML=fullTeachers.map(t=>`<option value="${escapeAttr(normalizeUsername(t.name))}">${escapeHtml(t.name)}</option>`).join('');}
+        function adminResetTeacherPassword(){if(currentUser?.role!=='admin')return;const username=document.getElementById('resetTeacherSelect').value;const p=document.getElementById('resetTeacherPassword').value;const force=document.getElementById('resetForceChange').value==='yes';if(p.length<6){alert('Password must contain at least 6 characters.');return;}const u=getAuthUsers();if(!u[username]){alert('Teacher account not found.');return;}u[username].password=p;u[username].forceChange=force;saveAuthUsers(u);document.getElementById('resetTeacherPassword').value='';alert(`Password reset for ${u[username].name}.`);}
+        function renderTeacherWeeklyTimetable(){if(!currentUser)return;const t=fullTeachers.find(x=>x.id===currentUser.teacherId)||fullTeachers.find(x=>normalizeUsername(x.name)===currentUser.username);const body=document.getElementById('teacherWeeklyBody');if(!t||!body)return;const rows=[];for(let p=1;p<=8;p++){const cells=DAYS_AUTH.map(d=>{const x=t.schedule?.[d]?.[p];return x?`<b>${escapeHtml(x.subject||'')}</b><br><span>${escapeHtml(x.class||'')}</span><br><small>${escapeHtml(x.time||PERIOD_TIMES_AUTH[p])}</small>`:'<span style="color:#94a3b8">FREE</span>';});rows.push(`<tr><td><b>Period ${p}</b><br><small>${PERIOD_TIMES_AUTH[p]}</small></td>${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`);}body.innerHTML=rows.join('');}
+        // Extend tab switching so teacher-only pages remain usable.
+        const originalSwitchTab = switchTab;
+        switchTab = function(tabId){if(currentUser?.role==='teacher'&&!['attendanceTab','teacherPortalTab'].includes(tabId)){tabId='teacherPortalTab';}originalSwitchTab(tabId);if(tabId==='teacherPortalTab')renderTeacherWeeklyTimetable();if(tabId==='attendanceTab'){if(currentUser?.role==='teacher')renderMyLeaveApplications();if(currentUser?.role==='admin')renderAdminLeaveApplications();}};
     </script>
 </body>
 </html>
